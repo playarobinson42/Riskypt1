@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Risk Ladder™ Storm</title>
+<style>
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: radial-gradient(circle at top, #071422, #000814);
+    color: white;
+    text-align: center;
+}
+h1 {
+    margin: 15px 0 5px;
+    letter-spacing: 3px;
+}
+#balanceBar {
+    margin-bottom: 8px;
+    font-size: 18px;
+}
+#mode {
+    font-weight: bold;
+    margin-bottom: 5px;
+}
+#ladder {
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: center;
+    margin-bottom: 10px;
+}
+.rung {
+    width: 200px;
+    padding: 12px;
+    margin: 5px;
+    border-radius: 10px;
+    border: 2px solid #1e90ff;
+    background: #0a1628;
+    font-weight: bold;
+    transition: 0.25s;
+}
+.active {
+    background: #ff7a00;
+    box-shadow: 0 0 18px #ff7a00;
+    transform: scale(1.05);
+}
+.golden {
+    border: 2px solid gold;
+    box-shadow: 0 0 15px gold;
+}
+#rollText {
+    margin-top: 8px;
+    font-size: 16px;
+    min-height: 20px;
+}
+#rollContainer {
+    width: 80%;
+    height: 25px;
+    background: #0a1628;
+    margin: 8px auto;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 2px solid #1e90ff;
+}
+#rollBar {
+    height: 100%;
+    width: 0%;
+    background: #ff7a00;
+    transition: width 0.05s linear;
+}
+#panel {
+    width: 100%;
+    background: #081426;
+    padding: 15px 0;
+    box-shadow: 0 -4px 20px rgba(0,0,0,0.7);
+}
+input {
+    width: 80px;
+    padding: 6px;
+    background: #0a1628;
+    border: 2px solid #1e90ff;
+    color: white;
+    text-align: center;
+    border-radius: 6px;
+}
+button {
+    padding: 10px 18px;
+    margin: 8px;
+    border-radius: 8px;
+    border: 2px solid #1e90ff;
+    background: #ff7a00;
+    color: white;
+    font-weight: bold;
+    box-shadow: 0 0 10px #1e90ff;
+}
+button:active {transform: scale(0.95);}
+.dropdown {
+    margin: 5px auto;
+    text-align: left;
+    background: #0a1628;
+    border: 2px solid #1e90ff;
+    border-radius: 8px;
+    padding: 8px;
+    max-width: 300px;
+    display: none;
+    font-size: 14px;
+}
+</style>
+</head>
+<body>
+
+<h1>RISK LADDER™ STORM</h1>
+<div id="balanceBar">Balance: $<span id="balance">1000</span></div>
+<div id="mode"></div>
+
+<div id="ladder"></div>
+
+<div id="rollText"></div>
+
+<div id="rollContainer">
+    <div id="rollBar"></div>
+</div>
+
+<!-- Buttons -->
+<div id="panel">
+    Bet $ <input type="number" id="bet" value="10"><br>
+    <button onclick="climb()">Climb</button>
+    <button onclick="cashOut()">Cash Out</button>
+    <button onclick="toggleDropdown('probPanel')">Probability ▼</button>
+    <button onclick="toggleDropdown('livePanel')">Live Stats ▼</button>
+    <button onclick="toggleDropdown('personalPanel')">Personal Stats ▼</button>
+</div>
+
+<!-- Dropdown Panels -->
+<div id="probPanel" class="dropdown"></div>
+<div id="livePanel" class="dropdown"></div>
+<div id="personalPanel" class="dropdown">
+    <div>Total Bets: $<span id="statBets">0</span></div>
+    <div>Total Wins: $<span id="statWins">0</span></div>
+    <div>Highest Cash Out: $<span id="statHigh">0</span></div>
+    <div>Storm Hits: <span id="statStormHits">0</span></div>
+    <div>Storm Crashes: <span id="statStormCrashes">0</span></div>
+</div>
+
+<script>
+// Balance
+let balance = parseFloat(localStorage.getItem("rl_balance")||1000);
+function updateBalance(){document.getElementById("balance").innerText=balance.toFixed(2); localStorage.setItem("rl_balance",balance);}
+
+// Ladder variables
+let multipliers = [];
+let risks = [];
+let goldenRungs = [];
+let currentStep = 0;
+let active = true;
+let currentBet = 0;
+
+// Panels
+function toggleDropdown(id){
+    let panel = document.getElementById(id);
+    panel.style.display = panel.style.display==="none"?"block":"none";
+}
+
+// Stats
+function updateStats(cashedOut=0, storm=false, stormCrash=false){
+    let totalBets = parseFloat(localStorage.getItem("statBets")||0);
+    let totalWins = parseFloat(localStorage.getItem("statWins")||0);
+    let highCash = parseFloat(localStorage.getItem("statHigh")||0);
+    let stormHits = parseInt(localStorage.getItem("statStormHits")||0);
+    let stormCrashes = parseInt(localStorage.getItem("statStormCrashes")||0);
+
+    totalBets += currentBet;
+    if(cashedOut>0){totalWins+=cashedOut; if(cashedOut>highCash) highCash=cashedOut;}
+    if(storm){storm?(!stormCrash?stormHits++:stormCrashes++):0;}
+
+    localStorage.setItem("statBets", totalBets);
+    localStorage.setItem("statWins", totalWins);
+    localStorage.setItem("statHigh", highCash);
+    localStorage.setItem("statStormHits", stormHits);
+    localStorage.setItem("statStormCrashes", stormCrashes);
+
+    document.getElementById("statBets").innerText=totalBets.toFixed(2);
+    document.getElementById("statWins").innerText=totalWins.toFixed(2);
+    document.getElementById("statHigh").innerText=highCash.toFixed(2);
+    document.getElementById("statStormHits").innerText=stormHits;
+    document.getElementById("statStormCrashes").innerText=stormCrashes;
+}
+
+// Ladder Generation
+function generateLadder(){
+    const ladderDiv = document.getElementById("ladder");
+    ladderDiv.innerHTML="";
+    multipliers=[]; risks=[]; goldenRungs=[]; currentStep=0; active=true;
+    currentBet=0;
+
+    let goldenCount = Math.floor(Math.random()*2)+1; // 1 or 2 golden/Storm rungs
+    let lastMultiplier = 1;
+
+    for(let i=0;i<10;i++){
+        let div = document.createElement("div");
+        div.className="rung";
+        // Random increase multiplier
+        let mult = lastMultiplier * (1 + 0.1 + Math.random()*0.5);
+        lastMultiplier = mult;
+
+        multipliers.push(parseFloat(mult.toFixed(2)));
+
+        // Risk scale 10->95%
+        let risk = Math.min(95, 10 + Math.pow(i+1,1.4)*7 + Math.random()*5);
+        risks.push(risk);
+
+        // Golden / Storm assignment
+        if(goldenCount>0 && Math.random()<0.3){
+            div.classList.add("golden");
+            goldenRungs.push(i);
+            goldenCount--;
+        }
+
+        div.innerText="?";
+        ladderDiv.appendChild(div);
+    }
+    updateHighlight();
+    updateProbabilityPanel();
+}
+
+// Highlight current rung
+function updateHighlight(){
+    const rungs = document.querySelectorAll(".rung");
+    rungs.forEach(r=>r.classList.remove("active"));
+    if(currentStep<rungs.length) rungs[currentStep].classList.add("active");
+}
+
+// Animate roll bar
+function animateRoll(finalRoll, callback){
+    let roll=0; rollBar.style.width="0%";
+    let interval=setInterval(()=>{
+        roll+=2;
+        rollBar.style.width = roll + "%";
+        if(roll>=finalRoll){ clearInterval(interval); callback(); }
+    },10);
+}
+
+// Update Probability Panel
+function updateProbabilityPanel(){
+    let panel = document.getElementById("probPanel");
+    panel.innerHTML = "";
+    multipliers.forEach((m,i)=>{panel.innerHTML += `Rung ${i+1}: ${m.toFixed(2)}x | Crash: ${risks[i].toFixed(1)}%<br>`});
+}
+
+// Update Live Stats Panel (simulated)
+function updateLivePanel(){
+    let panel = document.getElementById("livePanel");
+    panel.innerHTML = "";
+    let names = ["CryptoKing","LuckyNova","RiskQueen","ApexHunter","MoonShot"];
+    names.forEach(n=>{panel.innerHTML += `${n} - ${ (Math.random()*50+1).toFixed(2) }x<br>`});
+}
+setInterval(updateLivePanel,5000);
+
+// Climb
+function climb(){
+    if(!active){ generateLadder(); return; }
+    if(currentStep>=multipliers.length) return;
+
+    currentBet = parseFloat(document.getElementById("bet").value);
+    if(currentStep===0){ if(currentBet>balance){rollText.innerText="Not enough balance"; return;} balance-=currentBet; updateBalance(); }
+
+    let roll = Math.random()*100;
+
+    animateRoll(roll,()=>{
+        let crashed = roll>risks[currentStep];
+        let div = document.querySelectorAll(".rung")[currentStep];
+        div.innerText = multipliers[currentStep].toFixed(2) + "x";
+
+        if(crashed){
+            rollText.innerText = `💥 CRASHED at ${multipliers[currentStep].toFixed(2)}x`;
+            active=false;
+            if(div.classList.contains("golden")) updateStats(0,true,true);
+            setTimeout(generateLadder,2500);
+            return;
+        } else if(div.classList.contains("golden")){
+            rollText.innerText = `⚡ STORM RUNG! ${multipliers[currentStep].toFixed(2)}x`;
+            updateStats(0,true,false);
+        } else {
+            rollText.innerText = `Roll: ${roll.toFixed(2)} | Crash if below ${risks[currentStep].toFixed(1)}%`;
+        }
+
+        currentStep++;
+        updateHighlight();
+    });
+}
+
+// Cash Out
+function cashOut(){
+    if(currentStep===0 || !active) return;
+    let payout = currentBet * multipliers[currentStep-1];
+    balance += payout;
+    updateBalance();
+    rollText.innerText = `💰 Cashed Out: $${payout.toFixed(2)}`;
+    active=false;
+    setTimeout(generateLadder,2500);
+    updateStats(payout);
+}
+
+// Initialize
+updateBalance();
+generateLadder();
+
+</script>
+</body>
+</html>
